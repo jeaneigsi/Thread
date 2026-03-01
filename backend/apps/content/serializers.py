@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Project, ThreadGeneration
+from .models import ContentTemplate, Project, ThreadGeneration
 
 
 class ProjectSerializer(serializers.ModelSerializer):
@@ -82,3 +82,35 @@ class ThreadGenerationRequestSerializer(serializers.Serializer):
     call_to_action = serializers.CharField(max_length=255, required=False, allow_blank=True)
     template_name = serializers.CharField(max_length=255, required=False, allow_blank=True)
     length = serializers.ChoiceField(choices=ThreadGeneration.Length.choices, default=ThreadGeneration.Length.MEDIUM)
+
+
+class ContentTemplateSerializer(serializers.ModelSerializer):
+    category = serializers.CharField(source="get_template_type_display", read_only=True)
+    popular = serializers.SerializerMethodField()
+    uses = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ContentTemplate
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "template_type",
+            "category",
+            "description",
+            "scope",
+            "is_system",
+            "is_active",
+            "popular",
+            "uses",
+            "structure_json",
+            "rules_json",
+            "updated_at",
+        )
+
+    def get_popular(self, obj):
+        uses = self.context.get("usage_counts", {}).get(obj.name, 0)
+        return uses >= 1
+
+    def get_uses(self, obj):
+        return self.context.get("usage_counts", {}).get(obj.name, 0)

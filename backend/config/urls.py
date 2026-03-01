@@ -24,4 +24,6 @@ urlpatterns = [
     path("api/auth/", include("apps.accounts.urls")),
     path("api/onboarding/", include("apps.onboarding.urls")),
     path("api/content/", include("apps.content.urls")),
+    path("api/workspaces/", include("apps.workspaces.urls")),
+    path("api/credits/", include("apps.credits.urls")),
 ]

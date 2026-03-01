@@ -5,8 +5,9 @@ from rest_framework.views import APIView
 
 from apps.workspaces.models import WorkspaceMembership
 
-from .models import Project, ThreadGeneration
+from .models import ContentTemplate, Project, ThreadGeneration
 from .serializers import (
+    ContentTemplateSerializer,
     ProjectListSerializer,
     ProjectSerializer,
     ThreadGenerationRequestSerializer,
@@ -109,3 +110,35 @@ class ThreadGenerationHistoryView(APIView):
         membership = get_active_membership(request.user)
         history = ThreadGeneration.objects.filter(workspace=membership.workspace)[:8]
         return Response(ThreadGenerationSerializer(history, many=True).data)
+
+
+class TemplateCollectionView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        membership = get_active_membership(request.user)
+        template_type = request.query_params.get("template_type")
+        search = request.query_params.get("search")
+
+        templates = ContentTemplate.objects.filter(is_active=True).filter(
+            Q(scope=ContentTemplate.Scope.SYSTEM, workspace__isnull=True)
+            | Q(workspace=membership.workspace)
+        )
+
+        if template_type and template_type != "all":
+            templates = templates.filter(template_type=template_type)
+
+        if search:
+            templates = templates.filter(Q(name__icontains=search) | Q(description__icontains=search))
+
+        usage_counts = {}
+        for item in ThreadGeneration.objects.filter(workspace=membership.workspace).values_list("template_name", flat=True):
+            if item:
+                usage_counts[item] = usage_counts.get(item, 0) + 1
+
+        serializer = ContentTemplateSerializer(
+            templates[:24],
+            many=True,
+            context={"usage_counts": usage_counts},
+        )
+        return Response(serializer.data)
