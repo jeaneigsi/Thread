@@ -142,3 +142,51 @@ class ThreadGeneration(models.Model):
 
     def __str__(self):
         return self.subject
+
+
+class ThreadDraft(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Brouillon"
+        SCHEDULED = "scheduled", "Planifie"
+        PUBLISHED = "published", "Publie"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="thread_drafts")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="thread_drafts",
+    )
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="thread_drafts",
+    )
+    source_generation = models.ForeignKey(
+        ThreadGeneration,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="drafts",
+    )
+    title = models.CharField(max_length=255)
+    subject = models.CharField(max_length=255, blank=True)
+    audience = models.CharField(max_length=255, blank=True)
+    tone = models.CharField(max_length=255, blank=True)
+    objective = models.CharField(max_length=255, blank=True)
+    call_to_action = models.CharField(max_length=255, blank=True)
+    template_name = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=32, choices=Status.choices, default=Status.DRAFT)
+    tweets = models.JSONField(default=list, blank=True)
+    scheduled_for = models.DateTimeField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at", "-created_at")
+
+    def __str__(self):
+        return self.title

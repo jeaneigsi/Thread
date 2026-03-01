@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
+from apps.content.models import ThreadDraft
 from apps.credits.models import CreditWallet, Plan
 from apps.workspaces.models import Workspace, WorkspaceMembership
 
@@ -95,7 +98,59 @@ class ContentApiTests(APITestCase):
         self.assertEqual(generation_response.status_code, status.HTTP_200_OK)
         self.assertEqual(generation_response.data["wallet"]["balance"], 45)
         self.assertGreater(len(generation_response.data["generation"]["tweets"]), 0)
+        self.assertIn("draft", generation_response.data)
+        self.assertEqual(generation_response.data["draft"]["status"], "draft")
 
         history_response = self.client.get("/api/content/generations/thread/history/")
         self.assertEqual(history_response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(history_response.data), 1)
+
+    def test_update_schedule_and_publish_thread_draft(self):
+        generation_response = self.client.post(
+            "/api/content/generations/thread/",
+            {
+                "subject": "Framework AIDA",
+                "angle": "Version simple",
+                "audience": "Debutants",
+                "tone": "Pedagogique",
+                "objective": "Eduquer",
+                "call_to_action": "Suivez pour plus de frameworks",
+                "template_name": "Thread educatif classique",
+                "length": "medium",
+            },
+            format="json",
+        )
+        draft_id = generation_response.data["draft"]["id"]
+
+        update_response = self.client.patch(
+            f"/api/content/drafts/thread/{draft_id}/",
+            {
+                "title": "Framework AIDA retravaille",
+                "tweets": [
+                    {"position": 1, "label": "Hook", "text": "Premier tweet"},
+                    {"position": 2, "label": "CTA", "text": "Deuxieme tweet"},
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_response.data["title"], "Framework AIDA retravaille")
+        self.assertEqual(update_response.data["tweet_count"], 2)
+
+        scheduled_for = (timezone.now() + timedelta(hours=2)).isoformat()
+        schedule_response = self.client.post(
+            f"/api/content/drafts/thread/{draft_id}/schedule/",
+            {"scheduled_for": scheduled_for},
+            format="json",
+        )
+        self.assertEqual(schedule_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(schedule_response.data["status"], ThreadDraft.Status.SCHEDULED)
+
+        publish_response = self.client.post(
+            f"/api/content/drafts/thread/{draft_id}/publish/",
+            {},
+            format="json",
+        )
+        self.assertEqual(publish_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(publish_response.data["status"], ThreadDraft.Status.PUBLISHED)
+        self.assertIsNotNone(publish_response.data["published_at"])

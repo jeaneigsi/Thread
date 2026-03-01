@@ -50,3 +50,34 @@ class AuthFlowTests(APITestCase):
         me_response = self.client.get("/api/auth/me/")
         self.assertEqual(me_response.status_code, status.HTTP_200_OK)
         self.assertEqual(me_response.data["email"], "marie@example.com")
+
+    def test_patch_me(self):
+        User.objects.create_user(
+            email="marie@example.com",
+            full_name="Marie Laurent",
+            password="secret1234",
+        )
+
+        login_response = self.client.post(
+            "/api/auth/login/",
+            {
+                "email": "marie@example.com",
+                "password": "secret1234",
+            },
+            format="json",
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_response.data['access_token']}")
+
+        response = self.client.patch(
+            "/api/auth/me/",
+            {
+                "full_name": "Marie L.",
+                "language": "en",
+                "timezone": "Europe/Paris",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["full_name"], "Marie L.")
+        self.assertEqual(response.data["language"], "en")

@@ -1,9 +1,10 @@
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.credits.models import CreditWallet
 
-from .models import Project, ThreadGeneration
+from .models import Project, ThreadDraft, ThreadGeneration
 
 
 def build_thread_tweets(subject, angle="", audience="", tone="", objective="", call_to_action="", template_name="", length="medium"):
@@ -99,6 +100,21 @@ def create_thread_generation(*, membership, user, data):
         tweets=tweets,
     )
 
+    draft = ThreadDraft.objects.create(
+        workspace=membership.workspace,
+        created_by=user,
+        project=project,
+        source_generation=generation,
+        title=data["subject"],
+        subject=data["subject"],
+        audience=data.get("audience", ""),
+        tone=data.get("tone", ""),
+        objective=data.get("objective", ""),
+        call_to_action=data.get("call_to_action", ""),
+        template_name=data.get("template_name", ""),
+        tweets=tweets,
+    )
+
     wallet.balance -= credits_cost
     wallet.save(update_fields=["balance", "updated_at"])
 
@@ -111,4 +127,30 @@ def create_thread_generation(*, membership, user, data):
         project.details = data.get("angle", "")
         project.save(update_fields=["status", "last_output", "title", "audience", "tone", "details", "updated_at"])
 
-    return generation, wallet
+    return generation, draft, wallet
+
+
+def schedule_thread_draft(*, draft, scheduled_for):
+    draft.status = ThreadDraft.Status.SCHEDULED
+    draft.scheduled_for = scheduled_for
+    draft.published_at = None
+    draft.save(update_fields=["status", "scheduled_for", "published_at", "updated_at"])
+
+    if draft.project:
+        draft.project.status = Project.Status.SCHEDULED
+        draft.project.save(update_fields=["status", "updated_at"])
+
+    return draft
+
+
+def publish_thread_draft(*, draft):
+    draft.status = ThreadDraft.Status.PUBLISHED
+    draft.published_at = timezone.now()
+    draft.scheduled_for = None
+    draft.save(update_fields=["status", "published_at", "scheduled_for", "updated_at"])
+
+    if draft.project:
+        draft.project.status = Project.Status.PUBLISHED
+        draft.project.save(update_fields=["status", "updated_at"])
+
+    return draft

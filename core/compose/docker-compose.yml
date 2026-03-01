@@ -45,51 +45,51 @@ services:
   #       condition: service_started
   #   command: ["/bin/sh", "/app/core/scripts/backend-entrypoint.sh"]
 
-  celery_worker:
-    build:
-      context: ../..
-      dockerfile: core/docker/backend.Dockerfile
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
-      CELERY_BROKER_URL: ${CELERY_BROKER_URL}
-      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
-      DJANGO_DEBUG: "false"
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
-      APP_TIME_ZONE: ${APP_TIME_ZONE}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    command: ["sh", "-c", "cd /app/backend && celery -A config worker -l info"]
+  # celery_worker:
+  #   build:
+  #     context: ../..
+  #     dockerfile: core/docker/backend.Dockerfile
+  #   restart: unless-stopped
+  #   env_file:
+  #     - .env
+  #   environment:
+  #     DATABASE_URL: ${DATABASE_URL}
+  #     REDIS_URL: ${REDIS_URL}
+  #     CELERY_BROKER_URL: ${CELERY_BROKER_URL}
+  #     CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND}
+  #     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+  #     DJANGO_DEBUG: "false"
+  #     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
+  #     APP_TIME_ZONE: ${APP_TIME_ZONE}
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_started
+  #   command: ["sh", "-c", "cd /app/backend && celery -A config worker -l info"]
 
-  celery_beat:
-    build:
-      context: ../..
-      dockerfile: core/docker/backend.Dockerfile
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
-      CELERY_BROKER_URL: ${CELERY_BROKER_URL}
-      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
-      DJANGO_DEBUG: "false"
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
-      APP_TIME_ZONE: ${APP_TIME_ZONE}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    command: ["sh", "-c", "cd /app/backend && celery -A config beat -l info"]
+  # celery_beat:
+  #   build:
+  #     context: ../..
+  #     dockerfile: core/docker/backend.Dockerfile
+  #   restart: unless-stopped
+  #   env_file:
+  #     - .env
+  #   environment:
+  #     DATABASE_URL: ${DATABASE_URL}
+  #     REDIS_URL: ${REDIS_URL}
+  #     CELERY_BROKER_URL: ${CELERY_BROKER_URL}
+  #     CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND}
+  #     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+  #     DJANGO_DEBUG: "false"
+  #     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
+  #     APP_TIME_ZONE: ${APP_TIME_ZONE}
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_started
+  #   command: ["sh", "-c", "cd /app/backend && celery -A config beat -l info"]
 
   # frontend:
   #   build:

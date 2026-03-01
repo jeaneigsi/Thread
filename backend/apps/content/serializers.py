@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import ContentTemplate, Project, ThreadGeneration
+from .models import ContentTemplate, Project, ThreadDraft, ThreadGeneration
 
 
 class ProjectSerializer(serializers.ModelSerializer):
@@ -70,6 +70,65 @@ class ThreadGenerationSerializer(serializers.ModelSerializer):
             "tweets",
             "created_at",
         )
+
+
+class ThreadTweetSerializer(serializers.Serializer):
+    position = serializers.IntegerField(min_value=1)
+    label = serializers.CharField(max_length=255)
+    text = serializers.CharField()
+
+
+class ThreadDraftSerializer(serializers.ModelSerializer):
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    tweets = ThreadTweetSerializer(many=True)
+    tweet_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ThreadDraft
+        fields = (
+            "id",
+            "project",
+            "source_generation",
+            "title",
+            "subject",
+            "audience",
+            "tone",
+            "objective",
+            "call_to_action",
+            "template_name",
+            "status",
+            "status_label",
+            "tweets",
+            "tweet_count",
+            "scheduled_for",
+            "published_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_tweet_count(self, obj):
+        return len(obj.tweets or [])
+
+
+class ThreadDraftUpdateSerializer(serializers.ModelSerializer):
+    tweets = ThreadTweetSerializer(many=True, required=False)
+
+    class Meta:
+        model = ThreadDraft
+        fields = (
+            "title",
+            "subject",
+            "audience",
+            "tone",
+            "objective",
+            "call_to_action",
+            "template_name",
+            "tweets",
+        )
+
+
+class ThreadDraftScheduleSerializer(serializers.Serializer):
+    scheduled_for = serializers.DateTimeField()
 
 
 class ThreadGenerationRequestSerializer(serializers.Serializer):

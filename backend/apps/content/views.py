@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from django.db.models import Q
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -5,15 +6,18 @@ from rest_framework.views import APIView
 
 from apps.workspaces.models import WorkspaceMembership
 
-from .models import ContentTemplate, Project, ThreadGeneration
+from .models import ContentTemplate, Project, ThreadDraft, ThreadGeneration
 from .serializers import (
     ContentTemplateSerializer,
     ProjectListSerializer,
     ProjectSerializer,
+    ThreadDraftScheduleSerializer,
+    ThreadDraftSerializer,
+    ThreadDraftUpdateSerializer,
     ThreadGenerationRequestSerializer,
     ThreadGenerationSerializer,
 )
-from .services import create_thread_generation
+from .services import create_thread_generation, publish_thread_draft, schedule_thread_draft
 
 
 def get_active_membership(user):
@@ -22,6 +26,14 @@ def get_active_membership(user):
         .filter(user=user)
         .order_by("created_at")
         .first()
+    )
+
+
+def get_thread_draft(*, membership, draft_id):
+    return get_object_or_404(
+        ThreadDraft.objects.select_related("project", "source_generation"),
+        id=draft_id,
+        workspace=membership.workspace,
     )
 
 
@@ -86,7 +98,7 @@ class ThreadGenerationView(APIView):
         membership = get_active_membership(request.user)
         serializer = ThreadGenerationRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        generation, wallet = create_thread_generation(
+        generation, draft, wallet = create_thread_generation(
             membership=membership,
             user=request.user,
             data=serializer.validated_data,
@@ -94,6 +106,7 @@ class ThreadGenerationView(APIView):
         return Response(
             {
                 "generation": ThreadGenerationSerializer(generation).data,
+                "draft": ThreadDraftSerializer(draft).data,
                 "wallet": {
                     "balance": wallet.balance,
                     "cycle_credits": wallet.cycle_credits,
@@ -110,6 +123,62 @@ class ThreadGenerationHistoryView(APIView):
         membership = get_active_membership(request.user)
         history = ThreadGeneration.objects.filter(workspace=membership.workspace)[:8]
         return Response(ThreadGenerationSerializer(history, many=True).data)
+
+
+class ThreadDraftCollectionView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        membership = get_active_membership(request.user)
+        drafts = ThreadDraft.objects.filter(workspace=membership.workspace)
+
+        status_value = request.query_params.get("status")
+        search = request.query_params.get("search")
+        if status_value and status_value != "all":
+            drafts = drafts.filter(status=status_value)
+        if search:
+            drafts = drafts.filter(Q(title__icontains=search) | Q(subject__icontains=search))
+
+        return Response(ThreadDraftSerializer(drafts[:24], many=True).data)
+
+
+class ThreadDraftDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, draft_id):
+        membership = get_active_membership(request.user)
+        draft = get_thread_draft(membership=membership, draft_id=draft_id)
+        return Response(ThreadDraftSerializer(draft).data)
+
+    def patch(self, request, draft_id):
+        membership = get_active_membership(request.user)
+        draft = get_thread_draft(membership=membership, draft_id=draft_id)
+        serializer = ThreadDraftUpdateSerializer(draft, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(status=ThreadDraft.Status.DRAFT, scheduled_for=None, published_at=None)
+        return Response(ThreadDraftSerializer(draft).data)
+
+
+class ThreadDraftPublishView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, draft_id):
+        membership = get_active_membership(request.user)
+        draft = get_thread_draft(membership=membership, draft_id=draft_id)
+        publish_thread_draft(draft=draft)
+        return Response(ThreadDraftSerializer(draft).data)
+
+
+class ThreadDraftScheduleView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, draft_id):
+        membership = get_active_membership(request.user)
+        draft = get_thread_draft(membership=membership, draft_id=draft_id)
+        serializer = ThreadDraftScheduleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        schedule_thread_draft(draft=draft, scheduled_for=serializer.validated_data["scheduled_for"])
+        return Response(ThreadDraftSerializer(draft).data)
 
 
 class TemplateCollectionView(APIView):

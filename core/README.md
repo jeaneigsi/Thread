@@ -14,3 +14,34 @@ Le code applicatif reste séparé :
 
 - `frontend/` pour l’application React
 - `backend/` pour l’API Django
+
+## Démarrage de l'infra locale
+
+L'infra Docker locale se lance depuis la racine du projet avec :
+
+```bash
+docker compose --env-file core/compose/.env -f core/compose/docker-compose.dev.yml up -d
+```
+
+Vérifier l'état des services :
+
+```bash
+docker compose --env-file /.env -f core/compose/docker-compose.dev.yml ps
+```
+
+Arrêter l'infra :
+
+```bash
+docker compose --env-file core/compose/.env -f core/compose/docker-compose.dev.yml down
+```
+
+Services exposés avec la configuration actuelle de `core/compose/.env` :
+
+- PostgreSQL : `localhost:5432`
+- Redis : `localhost:6379`
+- pgAdmin : `http://localhost:5050`
+
+Identifiants pgAdmin actuels :
+
+- email : `admin@example.com`
+- mot de passe : `admin`
