@@ -4,19 +4,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.content.models import ThreadGeneration
-from apps.workspaces.models import WorkspaceMembership
+from apps.workspaces.services import get_or_create_active_membership
 
 from .models import CreditWallet, Plan
 from .serializers import CreditWalletSerializer, PlanSerializer
 
 
 def get_active_membership(user):
-    return (
-        WorkspaceMembership.objects.select_related("workspace")
-        .filter(user=user)
-        .order_by("created_at")
-        .first()
-    )
+    return get_or_create_active_membership(user)
 
 
 class CreditsSummaryView(APIView):

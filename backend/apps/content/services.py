@@ -134,7 +134,20 @@ def schedule_thread_draft(*, draft, scheduled_for):
     draft.status = ThreadDraft.Status.SCHEDULED
     draft.scheduled_for = scheduled_for
     draft.published_at = None
-    draft.save(update_fields=["status", "scheduled_for", "published_at", "updated_at"])
+    draft.published_platform = ""
+    draft.external_post_ids = []
+    draft.published_url = ""
+    draft.save(
+        update_fields=[
+            "status",
+            "scheduled_for",
+            "published_at",
+            "published_platform",
+            "external_post_ids",
+            "published_url",
+            "updated_at",
+        ]
+    )
 
     if draft.project:
         draft.project.status = Project.Status.SCHEDULED
@@ -143,11 +156,24 @@ def schedule_thread_draft(*, draft, scheduled_for):
     return draft
 
 
-def publish_thread_draft(*, draft):
+def publish_thread_draft(*, draft, platform="", external_post_ids=None, published_url=""):
     draft.status = ThreadDraft.Status.PUBLISHED
     draft.published_at = timezone.now()
     draft.scheduled_for = None
-    draft.save(update_fields=["status", "published_at", "scheduled_for", "updated_at"])
+    draft.published_platform = platform
+    draft.external_post_ids = external_post_ids or []
+    draft.published_url = published_url
+    draft.save(
+        update_fields=[
+            "status",
+            "published_at",
+            "scheduled_for",
+            "published_platform",
+            "external_post_ids",
+            "published_url",
+            "updated_at",
+        ]
+    )
 
     if draft.project:
         draft.project.status = Project.Status.PUBLISHED

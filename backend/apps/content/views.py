@@ -4,7 +4,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.workspaces.models import WorkspaceMembership
+from apps.integrations.services import XIntegrationError, get_active_x_connection, post_thread_to_x
+from apps.workspaces.services import get_or_create_active_membership
 
 from .models import ContentTemplate, Project, ThreadDraft, ThreadGeneration
 from .serializers import (
@@ -21,12 +22,7 @@ from .services import create_thread_generation, publish_thread_draft, schedule_t
 
 
 def get_active_membership(user):
-    return (
-        WorkspaceMembership.objects.select_related("workspace")
-        .filter(user=user)
-        .order_by("created_at")
-        .first()
-    )
+    return get_or_create_active_membership(user)
 
 
 def get_thread_draft(*, membership, draft_id):
@@ -155,7 +151,14 @@ class ThreadDraftDetailView(APIView):
         draft = get_thread_draft(membership=membership, draft_id=draft_id)
         serializer = ThreadDraftUpdateSerializer(draft, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        serializer.save(status=ThreadDraft.Status.DRAFT, scheduled_for=None, published_at=None)
+        serializer.save(
+            status=ThreadDraft.Status.DRAFT,
+            scheduled_for=None,
+            published_at=None,
+            published_platform="",
+            external_post_ids=[],
+            published_url="",
+        )
         return Response(ThreadDraftSerializer(draft).data)
 
 
@@ -165,7 +168,17 @@ class ThreadDraftPublishView(APIView):
     def post(self, request, draft_id):
         membership = get_active_membership(request.user)
         draft = get_thread_draft(membership=membership, draft_id=draft_id)
-        publish_thread_draft(draft=draft)
+        connection = get_active_x_connection(membership.workspace)
+        if not connection:
+            raise XIntegrationError({"detail": "Connect an X account before publishing a thread."})
+
+        published_thread = post_thread_to_x(connection=connection, tweets=draft.tweets)
+        publish_thread_draft(
+            draft=draft,
+            platform="x",
+            external_post_ids=published_thread["post_ids"],
+            published_url=published_thread["published_url"],
+        )
         return Response(ThreadDraftSerializer(draft).data)
 
 

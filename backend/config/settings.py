@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "apps.onboarding",
     "apps.credits",
     "apps.content",
+    "apps.integrations",
 ]
 
 MIDDLEWARE = [
@@ -158,3 +159,18 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": False,
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000").rstrip("/")
+FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:8080").rstrip("/")
+
+X_CLIENT_ID = os.getenv("X_CLIENT_ID", "")
+X_CLIENT_SECRET = os.getenv("X_CLIENT_SECRET", "")
+X_REDIRECT_URI = os.getenv("X_REDIRECT_URI", f"{APP_BASE_URL}/api/integrations/x/callback/")
+X_OAUTH_AUTHORIZE_URL = os.getenv("X_OAUTH_AUTHORIZE_URL", "https://twitter.com/i/oauth2/authorize")
+X_OAUTH_TOKEN_URL = os.getenv("X_OAUTH_TOKEN_URL", "https://api.x.com/2/oauth2/token")
+X_API_BASE_URL = os.getenv("X_API_BASE_URL", "https://api.x.com/2")
+X_OAUTH_SCOPES = [
+    scope
+    for scope in os.getenv("X_OAUTH_SCOPES", "tweet.read,tweet.write,users.read,offline.access").split(",")
+    if scope
+]

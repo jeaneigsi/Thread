@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.utils import timezone
 from rest_framework import status
@@ -7,6 +8,7 @@ from rest_framework.test import APITestCase
 from apps.accounts.models import User
 from apps.content.models import ThreadDraft
 from apps.credits.models import CreditWallet, Plan
+from apps.integrations.models import XConnection
 from apps.workspaces.models import Workspace, WorkspaceMembership
 
 
@@ -105,7 +107,8 @@ class ContentApiTests(APITestCase):
         self.assertEqual(history_response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(history_response.data), 1)
 
-    def test_update_schedule_and_publish_thread_draft(self):
+    @patch("apps.content.views.post_thread_to_x")
+    def test_update_schedule_and_publish_thread_draft(self, post_thread_mock):
         generation_response = self.client.post(
             "/api/content/generations/thread/",
             {
@@ -146,6 +149,23 @@ class ContentApiTests(APITestCase):
         self.assertEqual(schedule_response.status_code, status.HTTP_200_OK)
         self.assertEqual(schedule_response.data["status"], ThreadDraft.Status.SCHEDULED)
 
+        XConnection.objects.create(
+            workspace=self.workspace,
+            connected_by=self.user,
+            x_user_id="999",
+            username="thread_user",
+            display_name="Thread User",
+            profile_image_url="https://example.com/avatar.png",
+            scopes=["tweet.read", "tweet.write", "users.read", "offline.access"],
+            access_token="access-token",
+            refresh_token="refresh-token",
+            metadata={},
+        )
+        post_thread_mock.return_value = {
+            "post_ids": ["111", "222"],
+            "published_url": "https://x.com/thread_user/status/111",
+        }
+
         publish_response = self.client.post(
             f"/api/content/drafts/thread/{draft_id}/publish/",
             {},
@@ -153,4 +173,5 @@ class ContentApiTests(APITestCase):
         )
         self.assertEqual(publish_response.status_code, status.HTTP_200_OK)
         self.assertEqual(publish_response.data["status"], ThreadDraft.Status.PUBLISHED)
+        self.assertEqual(publish_response.data["published_platform"], "x")
         self.assertIsNotNone(publish_response.data["published_at"])

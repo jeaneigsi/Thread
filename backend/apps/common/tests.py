@@ -46,3 +46,25 @@ class CommonApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["user"]["email"], user.email)
         self.assertEqual(response.data["active_workspace"]["name"], workspace.name)
+
+    def test_bootstrap_auto_provisions_workspace_for_manual_user(self):
+        user = User.objects.create_user(
+            email="manual-bootstrap@example.com",
+            full_name="Manual Bootstrap",
+            password="secret1234",
+            onboarding_completed=True,
+        )
+
+        login_response = self.client.post(
+            "/api/auth/login/",
+            {"email": user.email, "password": "secret1234"},
+            format="json",
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_response.data['access_token']}")
+
+        response = self.client.get("/api/app/bootstrap/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["user"]["email"], user.email)
+        self.assertEqual(response.data["active_workspace"]["name"], user.full_name)
+        self.assertEqual(response.data["active_workspace"]["role"], WorkspaceMembership.Role.OWNER)
+        self.assertEqual(response.data["wallet"]["balance"], 50)

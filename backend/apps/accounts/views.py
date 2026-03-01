@@ -1,9 +1,6 @@
-from datetime import timedelta
-
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
-from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import status
@@ -12,9 +9,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.credits.models import CreditWallet, Plan
 from apps.onboarding.models import OnboardingProfile
-from apps.workspaces.models import Workspace, WorkspaceMembership
+from apps.workspaces.services import get_or_create_active_membership
 from django.conf import settings
 
 from .serializers import (
@@ -67,27 +63,7 @@ class SignupView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
 
-        workspace = Workspace.objects.create(name=user.full_name, owner=user)
-        WorkspaceMembership.objects.create(
-            user=user,
-            workspace=workspace,
-            role=WorkspaceMembership.Role.OWNER,
-        )
-
-        plan, _ = Plan.objects.get_or_create(
-            code="starter",
-            defaults={
-                "name": "Starter",
-                "monthly_credits": 50,
-            },
-        )
-        CreditWallet.objects.create(
-            workspace=workspace,
-            plan=plan,
-            balance=plan.monthly_credits,
-            cycle_credits=plan.monthly_credits,
-            cycle_renews_at=timezone.now() + timedelta(days=30),
-        )
+        get_or_create_active_membership(user)
         OnboardingProfile.objects.get_or_create(user=user)
 
         payload = build_auth_payload(user)

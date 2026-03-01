@@ -26,4 +26,5 @@ urlpatterns = [
     path("api/content/", include("apps.content.urls")),
     path("api/workspaces/", include("apps.workspaces.urls")),
     path("api/credits/", include("apps.credits.urls")),
+    path("api/integrations/", include("apps.integrations.urls")),
 ]

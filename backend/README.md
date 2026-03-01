@@ -33,6 +33,11 @@ python manage.py runserver
 - `GET /api/onboarding/`
 - `PUT /api/onboarding/`
 - `POST /api/onboarding/complete/`
+- `GET /api/integrations/x/status/`
+- `POST /api/integrations/x/connect/`
+- `GET /api/integrations/x/callback/`
+- `POST /api/integrations/x/resync/`
+- `POST /api/integrations/x/disconnect/`
 
 ## Base de données
 
@@ -42,3 +47,17 @@ python manage.py runserver
 ## Infra
 
 Les éléments d’orchestration transverses comme Docker Compose, scripts d’initialisation et setup PostgreSQL doivent vivre dans `../core/`.
+
+## Variables X OAuth
+
+Pour publier réellement sur X, compléter au minimum :
+
+- `X_CLIENT_ID`
+- `X_CLIENT_SECRET`
+- `X_REDIRECT_URI`
+
+En local avec le backend sur `localhost:8000`, la callback attendue est :
+
+```bash
+X_REDIRECT_URI=http://localhost:8000/api/integrations/x/callback/
+```

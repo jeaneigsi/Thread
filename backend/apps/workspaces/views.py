@@ -7,16 +7,12 @@ from apps.content.models import ContentTemplate, Project, ThreadGeneration
 from apps.credits.models import CreditWallet
 
 from .models import WorkspaceMembership
+from .services import get_or_create_active_membership
 from .serializers import WorkspaceMemberSerializer, WorkspaceSummarySerializer
 
 
 def get_active_membership(user):
-    return (
-        WorkspaceMembership.objects.select_related("workspace", "user")
-        .filter(user=user)
-        .order_by("created_at")
-        .first()
-    )
+    return get_or_create_active_membership(user)
 
 
 class CurrentWorkspaceView(APIView):

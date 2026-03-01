@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.serializers import UserSerializer
 from apps.credits.serializers import CreditWalletSerializer, PlanSerializer
-from apps.workspaces.models import WorkspaceMembership
+from apps.workspaces.services import get_or_create_active_membership
 
 
 class HealthCheckView(APIView):
@@ -19,14 +19,9 @@ class AppBootstrapView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        membership = (
-            WorkspaceMembership.objects.select_related("workspace")
-            .filter(user=request.user)
-            .order_by("created_at")
-            .first()
-        )
-        workspace = membership.workspace if membership else None
-        wallet = getattr(workspace, "wallet", None) if workspace else None
+        membership = get_or_create_active_membership(request.user)
+        workspace = membership.workspace
+        wallet = getattr(workspace, "wallet", None)
 
         return Response(
             {
