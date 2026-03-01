@@ -1,7 +1,8 @@
+import logging
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.http import HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseRedirect
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -17,6 +18,84 @@ from .services import (
     get_active_x_connection,
     resync_x_connection,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def build_frontend_redirect_response(*, frontend_base, redirect_to, query_params):
+    target = f"{frontend_base}{redirect_to}?{urlencode(query_params)}"
+
+    if not getattr(settings, "DEV_FRONTEND_BRIDGE", False):
+        return HttpResponseRedirect(target)
+
+    readiness_url = f"{frontend_base}/@vite/client"
+    html = f"""<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Redirection vers l'application</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {{
+        font-family: system-ui, sans-serif;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        margin: 0;
+        background: #f6f4ee;
+        color: #1f1f1f;
+      }}
+      .box {{
+        width: min(560px, calc(100vw - 32px));
+        background: #fff;
+        border: 1px solid #e7e2d8;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+      }}
+      p {{ margin: 0 0 12px; line-height: 1.5; }}
+      a {{ color: #0f766e; }}
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <p>Retour vers l'application en cours.</p>
+      <p>Si la page ne se charge pas automatiquement, utilisez ce lien :
+        <a href="{target}">ouvrir l'application</a>
+      </p>
+    </div>
+    <script>
+      const readinessUrl = {readiness_url!r};
+      const targetUrl = {target!r};
+      let attempts = 0;
+      const maxAttempts = 20;
+
+      const go = () => window.location.replace(targetUrl);
+
+      const waitForFrontend = async () => {{
+        attempts += 1;
+        try {{
+          const response = await fetch(readinessUrl, {{ cache: "no-store", mode: "cors" }});
+          if (response.ok) {{
+            go();
+            return;
+          }}
+        }} catch (error) {{
+        }}
+
+        if (attempts >= maxAttempts) {{
+          go();
+          return;
+        }}
+
+        window.setTimeout(waitForFrontend, 250);
+      }};
+
+      waitForFrontend();
+    </script>
+  </body>
+</html>"""
+    return HttpResponse(html)
 
 
 def get_active_membership(user):
@@ -60,17 +139,29 @@ class XCallbackView(APIView):
         try:
             if not code or not state:
                 raise XIntegrationError({"detail": "Missing X OAuth callback parameters."})
-            _, redirect_to = complete_x_oauth_callback(code=code, state=state)
-            query = urlencode({"status": "connected"})
-            return HttpResponseRedirect(f"{frontend_base}{redirect_to}?{query}")
+            connection, redirect_to = complete_x_oauth_callback(code=code, state=state)
+            status_value = (
+                "connected_partial"
+                if (connection.metadata or {}).get("profile_sync_pending")
+                else "connected"
+            )
+            return build_frontend_redirect_response(
+                frontend_base=frontend_base,
+                redirect_to=redirect_to,
+                query_params={"status": status_value},
+            )
         except XIntegrationError as exc:
             detail = exc.detail
             if isinstance(detail, dict):
                 message = detail.get("detail", "X connection failed.")
             else:
                 message = "X connection failed."
-            query = urlencode({"status": "error", "message": message})
-            return HttpResponseRedirect(f"{frontend_base}/integration-x?{query}")
+            logger.warning("X OAuth callback failed: %s", detail)
+            return build_frontend_redirect_response(
+                frontend_base=frontend_base,
+                redirect_to="/integration-x",
+                query_params={"status": "error", "message": message},
+            )
 
 
 class XDisconnectView(APIView):

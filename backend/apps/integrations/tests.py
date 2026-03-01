@@ -11,6 +11,7 @@ from apps.accounts.models import User
 from apps.content.models import ThreadDraft
 from apps.credits.models import CreditWallet, Plan
 from apps.integrations.models import XConnection, XOAuthState
+from apps.integrations.services import XIntegrationError
 from apps.workspaces.models import Workspace, WorkspaceMembership
 
 
@@ -23,6 +24,7 @@ from apps.workspaces.models import Workspace, WorkspaceMembership
     X_API_BASE_URL="https://api.x.com/2",
     X_OAUTH_SCOPES=["tweet.read", "tweet.write", "users.read", "offline.access"],
     FRONTEND_BASE_URL="http://localhost:8080",
+    DEV_FRONTEND_BRIDGE=False,
 )
 class XIntegrationApiTests(APITestCase):
     def setUp(self):
@@ -112,6 +114,40 @@ class XIntegrationApiTests(APITestCase):
         oauth_state.refresh_from_db()
         self.assertIsNotNone(oauth_state.used_at)
         self.assertTrue(XConnection.objects.filter(workspace=self.workspace, username="thread_user").exists())
+
+    @patch("apps.integrations.services.fetch_x_profile")
+    @patch("apps.integrations.services._exchange_code_for_token")
+    def test_callback_keeps_connection_when_profile_fetch_is_unavailable(self, exchange_mock, profile_mock):
+        XOAuthState.objects.create(
+            user=self.user,
+            workspace=self.workspace,
+            state="state-503",
+            code_verifier="verifier",
+            expires_at=timezone.now() + timedelta(minutes=10),
+            redirect_to="/integration-x",
+        )
+        exchange_mock.return_value = {
+            "access_token": "access-token",
+            "refresh_token": "refresh-token",
+            "token_type": "bearer",
+            "expires_in": 7200,
+            "scope": "tweet.read tweet.write users.read offline.access",
+        }
+        profile_mock.side_effect = XIntegrationError(
+            {
+                "detail": "Service Unavailable",
+                "provider_status": 503,
+                "provider_url": "https://api.x.com/2/users/me",
+            }
+        )
+
+        response = self.client.get("/api/integrations/x/callback/?code=oauth-code&state=state-503")
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+        self.assertIn("status=connected_partial", response.url)
+
+        connection = XConnection.objects.get(workspace=self.workspace)
+        self.assertEqual(connection.access_token, "access-token")
+        self.assertTrue(connection.metadata["profile_sync_pending"])
 
     @patch("apps.content.views.post_thread_to_x")
     def test_publish_thread_requires_real_x_post(self, post_mock):

@@ -162,6 +162,7 @@ SIMPLE_JWT = {
 
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000").rstrip("/")
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:8080").rstrip("/")
+DEV_FRONTEND_BRIDGE = os.getenv("DEV_FRONTEND_BRIDGE", "false").lower() == "true"
 
 X_CLIENT_ID = os.getenv("X_CLIENT_ID", "")
 X_CLIENT_SECRET = os.getenv("X_CLIENT_SECRET", "")

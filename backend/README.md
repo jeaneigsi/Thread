@@ -61,3 +61,11 @@ En local avec le backend sur `localhost:8000`, la callback attendue est :
 ```bash
 X_REDIRECT_URI=http://localhost:8000/api/integrations/x/callback/
 ```
+
+Pour un frontend Vite lancé localement sur `localhost:8080`, garder aussi :
+
+```bash
+DEV_FRONTEND_BRIDGE=true
+```
+
+Ce mode évite les retours OAuth fragiles quand le serveur Vite répond de manière transitoire pendant une redirection externe.
