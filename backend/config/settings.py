@@ -1,13 +1,34 @@
 import os
 from pathlib import Path
 from datetime import timedelta
+from urllib.parse import urlparse, unquote
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def build_database_config():
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise ImproperlyConfigured("DATABASE_URL is required. PostgreSQL is now mandatory for this project.")
+
+    parsed = urlparse(database_url)
+    if parsed.scheme not in {"postgres", "postgresql"}:
+        raise ImproperlyConfigured("Unsupported DATABASE_URL scheme. Expected postgres or postgresql.")
+
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed.path.lstrip("/")),
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname or "localhost",
+        "PORT": parsed.port or 5432,
+    }
 
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-secret-key-change-me-please-2026")
@@ -39,6 +60,7 @@ INSTALLED_APPS = [
     "apps.workspaces",
     "apps.onboarding",
     "apps.credits",
+    "apps.content",
 ]
 
 MIDDLEWARE = [
@@ -77,10 +99,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / os.getenv("SQLITE_NAME", "db.sqlite3"),
-    }
+    "default": build_database_config()
 }
 
 

@@ -34,6 +34,11 @@ python manage.py runserver
 - `PUT /api/onboarding/`
 - `POST /api/onboarding/complete/`
 
+## Base de données
+
+- PostgreSQL est obligatoire via `DATABASE_URL`
+- aucun fallback SQLite n'est conservé
+
 ## Infra
 
 Les éléments d’orchestration transverses comme Docker Compose, scripts d’initialisation et setup PostgreSQL doivent vivre dans `../core/`.

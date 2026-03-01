@@ -8,8 +8,13 @@ from apps.workspaces.models import Workspace
 class Plan(models.Model):
     code = models.CharField(primary_key=True, max_length=64)
     name = models.CharField(max_length=128)
+    description = models.TextField(blank=True)
     monthly_credits = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=100)
+
+    class Meta:
+        ordering = ("sort_order", "name")
 
     def __str__(self):
         return self.name
